@@ -16,7 +16,7 @@ the HTTP request. It has no platform dependency and never reads the environment.
 ```roc
 app [main!] {
 	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst",
-	jev: "https://github.com/aoprisan/roc-jev/releases/download/0.1.0/AUpgujUCqbjgEG5fYSqwD2E2K4nGyoMXz11Ri1x1FUmg.tar.zst",
+	jev: "https://github.com/aoprisan/roc-jev/releases/download/0.1.1/GdwxRGEdJAayLCAK2Y34mSrqqpjgAZVVz3p9r691RSf.tar.zst",
 }
 ```
 
