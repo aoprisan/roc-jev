@@ -45,7 +45,8 @@ Response :: {
 	## ```roc
 	## Response.from_http(Response.status(http_response), body_text)
 	## ```
-	from_http : U16, Str -> Try(
+	from_http : U16,
+	Str -> Try(
 		Response,
 		[
 			MalformedJson(Str),
@@ -105,7 +106,8 @@ Response :: {
 	## The answer to a noul (yes/no) question: Jev's probability of "yes",
 	## and `value`, which is `True` when that probability is at least 0.5.
 	## Use `Decision.gate` to demand more confidence than that.
-	noul : Response, Str -> Try(
+	noul : Response,
+	Str -> Try(
 		{ value : Bool, probability : F64 },
 		[MissingAnswer(Str), WrongAnswerType({ name : Str, expected : Str, actual : Str }), IncompleteAnswer(Str)],
 	)
@@ -125,7 +127,8 @@ Response :: {
 	##
 	## A label that is not a tag of that union is `UnknownLabel`.
 	## `probabilities` is keyed by label.
-	choice : Response, Str -> Try(
+	choice : Response,
+	Str -> Try(
 		{ value : a, confidence : F64, probabilities : Dict(Str, F64) },
 		[MissingAnswer(Str), WrongAnswerType({ name : Str, expected : Str, actual : Str }), IncompleteAnswer(Str), UnknownLabel(Str)],
 	)
@@ -138,7 +141,8 @@ Response :: {
 
 	## The answer to a choice question as the raw label string, for labels
 	## that are not tag names (see `Question.choice_labels`).
-	choice_label : Response, Str -> Try(
+	choice_label : Response,
+	Str -> Try(
 		{ value : Str, confidence : F64, probabilities : Dict(Str, F64) },
 		[MissingAnswer(Str), WrongAnswerType({ name : Str, expected : Str, actual : Str }), IncompleteAnswer(Str)],
 	)
@@ -152,7 +156,8 @@ Response :: {
 	## The answer to a score question. `value` is the probability-weighted
 	## mean level, so it can fall between levels; `probabilities` holds one
 	## entry per level, starting at level 0.
-	score : Response, Str -> Try(
+	score : Response,
+	Str -> Try(
 		{ value : F64, confidence : F64, probabilities : List(F64) },
 		[MissingAnswer(Str), WrongAnswerType({ name : Str, expected : Str, actual : Str }), IncompleteAnswer(Str)],
 	)

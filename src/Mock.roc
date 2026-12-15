@@ -26,13 +26,11 @@ Mock :: [].{
 				(entry.0, answer_json(entry.1, override))
 			},
 		)
-		JsonText.object(
-			[
-				("model", JsonText.str("jev-mock")),
-				("answers", JsonText.object(answers)),
-				("usage", JsonText.object([("input_tokens", "0"), ("output_tokens", "0")])),
-			],
-		)
+		JsonText.object([
+			("model", JsonText.str("jev-mock")),
+			("answers", JsonText.object(answers)),
+			("usage", JsonText.object([("input_tokens", "0"), ("output_tokens", "0")])),
+		])
 	}
 
 	## The parsed form of [Mock.body].
@@ -60,35 +58,31 @@ answer_json = |question, override|
 				Ok(Choice(chosen)) => chosen
 				_ => labels.first() ?? ""
 			}
-			probabilities = labels.map(|label| (label, if label == picked "1" else "0"))
-			JsonText.object(
-				[
-					("type", JsonText.str("choice")),
-					("choice", JsonText.str(picked)),
-					("confidence", "1"),
-					("probabilities", JsonText.object(probabilities)),
-				],
-			)
+			probabilities = labels.map(|label| (label, if (label == picked) "1" else "0"))
+			JsonText.object([
+				("type", JsonText.str("choice")),
+				("choice", JsonText.str(picked)),
+				("confidence", "1"),
+				("probabilities", JsonText.object(probabilities)),
+			])
 		}
 
 		Score(levels) => {
-			top = if levels == 0 0 else levels - 1
+			top = if (levels == 0) 0 else levels - 1
 			value = match override {
 				Ok(Score(chosen)) => chosen.to_str()
 				_ => top.to_str()
 			}
 			var $probabilities = []
 			for level in 0..<levels {
-				$probabilities = $probabilities.append((level.to_str(), if level == top "1" else "0"))
+				$probabilities = $probabilities.append((level.to_str(), if (level == top) "1" else "0"))
 			}
-			JsonText.object(
-				[
-					("type", JsonText.str("score")),
-					("score", value),
-					("confidence", "1"),
-					("probabilities", JsonText.object($probabilities)),
-				],
-			)
+			JsonText.object([
+				("type", JsonText.str("score")),
+				("score", value),
+				("confidence", "1"),
+				("probabilities", JsonText.object($probabilities)),
+			])
 		}
 	}
 

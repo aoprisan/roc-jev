@@ -93,13 +93,11 @@ Request :: {
 		}
 
 		Ok(
-			JsonText.object(
-				[
-					("model", JsonText.str(request.model.to_str())),
-					("state", request.state_json),
-					("questions", JsonText.object(request.questions.map(|entry| (entry.0, entry.1.to_json())))),
-				],
-			),
+			JsonText.object([
+				("model", JsonText.str(request.model.to_str())),
+				("state", request.state_json),
+				("questions", JsonText.object(request.questions.map(|entry| (entry.0, entry.1.to_json())))),
+			]),
 		)
 	}
 }

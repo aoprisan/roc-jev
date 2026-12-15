@@ -6,6 +6,8 @@ set dotenv-load := false
 roc_dir := justfile_directory() / ".roc"
 roc := roc_dir / "roc"
 # Packages keep their root module in src/ (community layout); apps may use ./main.roc.
+# Extra flags for every compiler call that resolves dependencies, e.g. ROC_FLAGS="--replace-dep OLD NEW"
+roc_flags := env("ROC_FLAGS", "")
 main := if path_exists(justfile_directory() / "src/main.roc") == "true" { "src/main.roc" } else { "main.roc" }
 
 default:
@@ -65,14 +67,25 @@ fmt:
     dirs=(); for d in src examples; do [ -d "$d" ] && dirs+=("$d"); done
     "{{roc}}" fmt "${dirs[@]}" *.roc
 
+# Fail if any package or example file is not formatted
+fmt-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    dirs=(); for d in src examples; do [ -d "$d" ] && dirs+=("$d"); done
+    [ ${#dirs[@]} -eq 0 ] || "{{roc}}" fmt --check "${dirs[@]}"
+
 # Compile every example so README snippets can't rot
 examples:
     #!/usr/bin/env bash
     set -euo pipefail
     shopt -s nullglob
-    for f in examples/*.roc; do echo "== $f"; "{{roc}}" check "$f"; done
+    for f in examples/*.roc; do
+      echo "== $f"
+      # ROC_FLAGS (dependency overrides) only applies to examples that declare a platform.
+      if grep -q 'platform "' "$f"; then "{{roc}}" check "$f" {{roc_flags}}; else "{{roc}}" check "$f"; fi
+    done
 
-ci: check test examples
+ci: fmt-check check test examples
 
 # Build a release bundle (package repos) into dist/<content-hash>.tar.zst
 bundle:

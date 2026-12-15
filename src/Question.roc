@@ -89,10 +89,10 @@ Question :: {
 
 		typed = match question.kind {
 			Noul(outcomes) => {
-				yes = if outcomes.yes.is_empty() [] else [("true", JsonText.str(outcomes.yes))]
-				no = if outcomes.no.is_empty() [] else [("false", JsonText.str(outcomes.no))]
+				yes = if (outcomes.yes.is_empty()) [] else [("true", JsonText.str(outcomes.yes))]
+				no = if (outcomes.no.is_empty()) [] else [("false", JsonText.str(outcomes.no))]
 				described = yes.concat(no)
-				criteria = if described.is_empty() [] else [("criteria", JsonText.object(described))]
+				criteria = if (described.is_empty()) [] else [("criteria", JsonText.object(described))]
 				[("type", JsonText.str("noul"))].concat(criteria)
 			}
 
@@ -100,7 +100,7 @@ Question :: {
 				members = options.map(
 					|option| (
 						option.label,
-						if option.description.is_empty() "null" else JsonText.str(option.description),
+						if (option.description.is_empty()) "null" else JsonText.str(option.description),
 					),
 				)
 				[("type", JsonText.str("choice")), ("criteria", JsonText.object(members))]
