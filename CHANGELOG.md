@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 — unreleased
+## 0.1.0 — 2026-12-15
 
 First version. A pure package for TypeSafe's System One API (Jev): it builds request
 bodies and parses responses, and the app sends the HTTP request.
