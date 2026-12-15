@@ -16,7 +16,7 @@ the HTTP request. It has no platform dependency and never reads the environment.
 ```roc
 app [main!] {
 	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst",
-	jev: "https://github.com/aoprisan/roc-jev/releases/download/0.1.1/GdwxRGEdJAayLCAK2Y34mSrqqpjgAZVVz3p9r691RSf.tar.zst",
+	jev: "https://github.com/aoprisan/roc-jev/releases/download/0.2.0/HiD5aXGkVmzfEMZeib4akqh6cwVge7s6jBg74ucM2zxj.tar.zst",
 }
 ```
 
@@ -68,6 +68,30 @@ then pass the status and body text to `Response.from_http`.
 [`examples/triage.roc`](examples/triage.roc) does this on basic-cli: it calls the API when
 `TYPESAFE_API_KEY` is set and answers from the mock otherwise.
 
+## Images
+
+Jev can look at pictures, and a `box` question returns where something is. Attach an image
+under a reference string and write that reference where the image belongs:
+
+```roc
+questions = [
+	("mug", Question.box("the coffee mug in `photo`")),
+	("present", Question.noul("Is there a coffee mug in `photo`?")),
+]
+request =
+	Request.new(Model.latest, "", questions)
+		.with_state({ photo: "6e1d0b7c-kitchen" })
+		.with_image("6e1d0b7c-kitchen", Image.jpg(bytes))
+```
+
+Send it with `Api.headers_with_images(api_key)`, then read `response.box("mug")`: `top`,
+`bottom`, `left` and `right` as fractions of the image's height and width. A box answer is
+always a box, even when the target is absent, so ask a `noul` alongside as above.
+[`examples/locate.roc`](examples/locate.roc) is a complete program.
+
+Images are experimental in the API: TypeSafe says the format, answers and limits can change
+between releases. The API takes PNG or JPEG, 280 to 1568 pixels on each side.
+
 ## Why Roc
 
 A model's answer is a string until something checks it. Here the check is the compiler.
@@ -99,21 +123,23 @@ either: it is `Err(UnknownLabel(label))`, a case you handle like any other.
 
 | Module | What it does |
 |---|---|
-| `Question` | `noul` (yes/no), `choice` (tags or raw labels, with optional descriptions), `score` (ordered levels) |
-| `Request` | model + state (text or any JSON-encodable value) + named questions → validated JSON body |
-| `Response` | parse a body or an HTTP status + body; read answers with `noul`, `choice`, `choice_label`, `score` |
+| `Question` | `noul` (yes/no), `choice` (tags or raw labels, with optional descriptions), `score` (ordered levels), `box` (locate in an image) |
+| `Request` | model + state (text or any JSON-encodable value) + named questions + images → validated JSON body |
+| `Image` | a PNG or JPEG from file bytes or from base64 |
+| `Response` | parse a body or an HTTP status + body; read answers with `noul`, `choice`, `choice_label`, `score`, `box` |
 | `Decision` | `gate`, `classify`, `score`: turn probabilities into `Pass` / `Fail` / `Unsure` at the confidence you require |
 | `Mock` | canned response bodies and parsed responses, with per-question overrides |
 | `Model` | `latest`, `preview`, `named("…")` |
-| `Api` | endpoint URLs and request headers |
+| `Api` | endpoint URLs and request headers, including the images opt-in |
 
 Errors are tags, not strings: `MalformedJson`, `MissingAnswer`, `WrongAnswerType`,
 `IncompleteAnswer`, `UnknownLabel`, `ApiError({ status, reason, message, body })`, and
 request problems such as `NoQuestions` or `DuplicateLabel`.
 
-## What 0.1.0 does not cover
+## What this version does not cover
 
-- Image (`box`) questions and request assets.
+- Multipart image upload. Images are base64-encoded into the JSON body, which makes them
+  about a third larger; the body limit is 32 MiB.
 - Request compression; bodies are plain JSON.
 - Retries and rate-limit backoff — that is the app's job, since the package has no effects.
 - Pinned model constants. Only the aliases `jev-latest` and `jev-preview` are confirmed in
@@ -126,7 +152,7 @@ The wire format was taken from TypeSafe's official Python SDK
 `023fdc9`), whose models are generated from the API's OpenAPI schema, and checked against the
 live API on 2026-12-15 (`jev-latest`, which answered as `jev-1.14.0`): request bodies built by the
 package were accepted for every question type, and the responses and error bodies parse. Those
-responses are now test fixtures.
+responses are now test fixtures. Image requests and `box` answers were checked the same way.
 
 ## Develop
 

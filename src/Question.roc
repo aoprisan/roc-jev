@@ -13,6 +13,7 @@ Question :: {
 		Noul({ yes : Str, no : Str }),
 		Choice(List({ label : Str, description : Str })),
 		Score(List(Str)),
+		Box,
 	],
 }.{
 
@@ -66,14 +67,29 @@ Question :: {
 	score : Str, List(Str) -> Question
 	score = |instructions, levels| { instructions: instructions, kind: Score(levels) }
 
+	## A question that locates something in an image. The instructions name
+	## the target and the image: "the coffee mug in `photo`". Jev answers
+	## with a bounding box, read with `Response.box`.
+	##
+	## Box questions are experimental in the API and need an image in the
+	## request (`Request.with_image`). There is no "not found" answer: ask a
+	## [Question.noul] alongside to learn whether the target is there at all.
+	##
+	## ```roc
+	## Question.box("the coffee mug in `photo`")
+	## ```
+	box : Str -> Question
+	box = |instructions| { instructions: instructions, kind: Box }
+
 	## What kind of question this is: for a choice its labels in order, for a
 	## score its number of levels.
-	shape : Question -> [Noul, Choice(List(Str)), Score(U64)]
+	shape : Question -> [Noul, Choice(List(Str)), Score(U64), Box]
 	shape = |question|
 		match question.kind {
 			Noul(_) => Noul
 			Choice(options) => Choice(options.map(|option| option.label))
 			Score(levels) => Score(levels.len())
+			Box => Box
 		}
 
 	## The question as a JSON object, as it appears under its name in the
@@ -107,6 +123,8 @@ Question :: {
 			}
 
 			Score(levels) => [("type", JsonText.str("score")), ("criteria", JsonText.array(levels.map(JsonText.str)))]
+
+			Box => [("type", JsonText.str("box"))]
 		}
 
 		JsonText.object(typed.concat(instructions))
@@ -130,6 +148,11 @@ expect Question.choice_labels("What is the tone of this message?", [("angry", "A
 
 # Fixture: the schema's score criteria example.
 expect Question.score("How urgent is this message?", ["Can wait", "Needs attention this week", "Needs attention today"]).to_json() == "{\"type\":\"score\",\"criteria\":[\"Can wait\",\"Needs attention this week\",\"Needs attention today\"],\"instructions\":\"How urgent is this message?\"}"
+
+# Fixture: the Box request example at https://docs.typesafe.ai/primitives/box.md,
+# {"type": "box", "instructions": "the coffee mug in `photo`"}
+expect Question.box("the coffee mug in `photo`").to_json() == "{\"type\":\"box\",\"instructions\":\"the coffee mug in `photo`\"}"
+expect Question.box("x").shape() == Box
 
 expect Question.noul("x").shape() == Noul
 expect Question.choice("x", [A, B]).shape() == Choice(["A", "B"])

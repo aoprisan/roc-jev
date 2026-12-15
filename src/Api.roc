@@ -27,8 +27,17 @@ Api :: [].{
 		("Content-Type", "application/json"),
 		("Accept", "application/json"),
 	]
+
+	## The headers for a request that carries an image or a box question
+	## (`Request.uses_images`): [Api.headers] plus the opt-in the API requires
+	## while images are experimental.
+	##
+	## Source: https://docs.typesafe.ai/images.md#turning-on-images (read 2026-12-15).
+	headers_with_images : Str -> List((Str, Str))
+	headers_with_images = |api_key| Api.headers(api_key).append(("TypeSafe-Danger-Zone-Images", "true"))
 }
 
+expect Api.headers_with_images("k") == Api.headers("k").append(("TypeSafe-Danger-Zone-Images", "true"))
 expect Api.system_one_url == "${Api.base_url}/v1/systemone"
 expect Api.system_one_url_at("http://127.0.0.1:8080/") == "http://127.0.0.1:8080/v1/systemone"
 expect Api.system_one_url_at(Api.base_url) == Api.system_one_url

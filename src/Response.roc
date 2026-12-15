@@ -1,3 +1,4 @@
+import Internal/Confidence as Confidence
 import Internal/Label as Label
 
 # One record covers every answer type: fields a given type lacks are optional.
@@ -7,8 +8,9 @@ RawAnswer : {
 	noul ?: F64,
 	choice ?: Str,
 	score ?: F64,
-	confidence ?: F64,
+	confidence ?: Confidence,
 	probabilities ?: Dict(Str, F64),
+	box ?: { top : F64, bottom : F64, left : F64, right : F64 },
 }
 
 ## A parsed System One response. Read each answer by the name you gave its
@@ -149,7 +151,8 @@ Response :: {
 	choice_label = |response, name| {
 		raw = find(response, name, "choice")?
 		label = raw.?choice ? |_| IncompleteAnswer(name)
-		confidence = raw.?confidence ? |_| IncompleteAnswer(name)
+		reported = raw.?confidence ? |_| IncompleteAnswer(name)
+		confidence = reported.to_try() ? |_| IncompleteAnswer(name)
 		Ok({ value: label, confidence: confidence, probabilities: raw.?probabilities ?? Dict.empty() })
 	}
 
@@ -164,13 +167,36 @@ Response :: {
 	score = |response, name| {
 		raw = find(response, name, "score")?
 		value = raw.?score ? |_| IncompleteAnswer(name)
-		confidence = raw.?confidence ? |_| IncompleteAnswer(name)
+		reported = raw.?confidence ? |_| IncompleteAnswer(name)
+		confidence = reported.to_try() ? |_| IncompleteAnswer(name)
 		by_level = raw.?probabilities ?? Dict.empty()
 		var $levels = []
 		for level in 0..<by_level.len() {
 			$levels = $levels.append(by_level.get(level.to_str()) ?? 0.0)
 		}
 		Ok({ value: value, confidence: confidence, probabilities: $levels })
+	}
+
+	## The answer to a box question: the edges of the smallest rectangle
+	## around the target, each a fraction from 0 to 1 measured from the
+	## image's top-left corner. Multiply `left` and `right` by the width in
+	## pixels, `top` and `bottom` by the height.
+	##
+	## A box answer is always a box, even when the target is absent.
+	## `confidence` is `Err(NotReported)` when the model gives none.
+	box : Response,
+	Str -> Try(
+		{ top : F64, bottom : F64, left : F64, right : F64, confidence : Try(F64, [NotReported]) },
+		[MissingAnswer(Str), WrongAnswerType({ name : Str, expected : Str, actual : Str }), IncompleteAnswer(Str)],
+	)
+	box = |response, name| {
+		raw = find(response, name, "box")?
+		edges = raw.?box ? |_| IncompleteAnswer(name)
+		confidence = match raw.?confidence {
+			Ok(reported) => reported.to_try()
+			Err(MissingField) => Err(NotReported)
+		}
+		Ok({ top: edges.top, bottom: edges.bottom, left: edges.left, right: edges.right, confidence: confidence })
 	}
 }
 
@@ -273,8 +299,30 @@ expect Response.parse("{\"answers\":{}}").map_ok(|r| r.model()) == Err(Malformed
 expect Response.parse("{\"model\":\"m\",\"answers\":{\"a\":{\"type\":\"noul\"}}}").map_ok(|r| r.noul("a")) == Ok(Err(IncompleteAnswer("a")))
 expect Response.parse("{\"model\":\"m\",\"answers\":{}}").map_ok(|r| r.usage()) == Ok(Err(NoUsage))
 
+# Fixture: the Box response example at https://docs.typesafe.ai/primitives/box.md.
+boxed : Try(Response, [MalformedJson(Str)])
+boxed = Response.parse("{\"model\":\"jev-1.14.0\",\"answers\":{\"mug\":{\"type\":\"box\",\"box\":{\"top\":0.25,\"bottom\":0.82,\"left\":0.44,\"right\":0.84},\"confidence\":0.92}},\"usage\":{\"input_tokens\":290,\"output_tokens\":21}}")
+
+expect boxed.map_ok(|r| r.box("mug")) == Ok(Ok({ top: 0.25, bottom: 0.82, left: 0.44, right: 0.84, confidence: Ok(0.92) }))
+expect boxed.map_ok(|r| r.noul("mug")) == Ok(Err(WrongAnswerType({ name: "mug", expected: "noul", actual: "box" })))
+expect parsed_sample.map_ok(|r| r.box("tone").is_err()) == Ok(True)
+
+# Fixture: a response from the live API (jev-latest, 2026-12-15) to a request
+# built by this package with one PNG: a red square at left 0.25-0.5, top
+# 0.5-0.75, and a blue circle.
+live_boxes : Try(Response, [MalformedJson(Str)])
+live_boxes = Response.parse("{\"model\":\"jev-1.14.0\",\"answers\":{\"square\":{\"type\":\"box\",\"box\":{\"top\":0.48,\"bottom\":0.74,\"left\":0.25,\"right\":0.52},\"confidence\":0.68},\"circle\":{\"type\":\"box\",\"box\":{\"top\":0.1,\"bottom\":0.36,\"left\":0.61,\"right\":0.87},\"confidence\":0.89},\"has_triangle\":{\"type\":\"noul\",\"noul\":0.02},\"has_square\":{\"type\":\"noul\",\"noul\":0.99},\"colour\":{\"type\":\"choice\",\"choice\":\"Blue\",\"confidence\":1.0,\"probabilities\":{\"Red\":0.0,\"Green\":0.0,\"Blue\":1.0}}},\"usage\":{\"input_tokens\":827,\"output_tokens\":104}}")
+
+expect live_boxes.map_ok(|r| r.box("square")) == Ok(Ok({ top: 0.48, bottom: 0.74, left: 0.25, right: 0.52, confidence: Ok(0.68) }))
+expect live_boxes.map_ok(|r| r.box("circle").map_ok(|b| b.confidence)) == Ok(Ok(Ok(0.89)))
+expect live_boxes.map_ok(|r| r.noul("has_triangle")) == Ok(Ok({ value: False, probability: 0.02 }))
+
+# The schema allows a null confidence on a box answer.
+expect Response.parse("{\"model\":\"m\",\"answers\":{\"mug\":{\"type\":\"box\",\"box\":{\"top\":0.2,\"bottom\":0.66,\"left\":0.19,\"right\":0.68},\"confidence\":null}}}").map_ok(|r| r.box("mug").map_ok(|b| b.confidence)) == Ok(Ok(Err(NotReported)))
+expect Response.parse("{\"model\":\"m\",\"answers\":{\"mug\":{\"type\":\"box\"}}}").map_ok(|r| r.box("mug")) == Ok(Err(IncompleteAnswer("mug")))
+
 # An answer type this version does not know is kept out of the way, not an error.
-expect Response.parse("{\"model\":\"m\",\"answers\":{\"where\":{\"type\":\"box\",\"box\":{\"top\":0.2,\"bottom\":0.66,\"left\":0.19,\"right\":0.68},\"confidence\":0.9}}}").map_ok(|r| r.names()) == Ok(["where"])
+expect Response.parse("{\"model\":\"m\",\"answers\":{\"later\":{\"type\":\"rank\",\"order\":[1,2]}}}").map_ok(|r| r.names()) == Ok(["later"])
 
 # Fixture: a response from the live API (jev-latest, 2026-12-15) to a request
 # built by this package, with tag labels, a label containing a space, a score
@@ -310,6 +358,10 @@ expect api_error(400, "{\"detail\":{\"error_type\":\"api_usage_error\",\"message
 
 # Fixture: a live 422 whose `loc` mixes strings and numbers, captured 2026-12-15.
 expect api_error(422, "{\"detail\":[{\"type\":\"json_invalid\",\"loc\":[\"body\",0],\"msg\":\"JSON decode error\",\"input\":\"{}\",\"ctx\":{\"error\":\"Expecting value\"}}]}") == Ok((422, "JSON decode error"))
+
+# Fixture: the live API's body for an image request sent without the images
+# header, captured 2026-12-15.
+expect api_error(400, "{\"detail\":{\"error_type\":\"api_usage_error\",\"message\":\"Images are experimental. Send the header TypeSafe-Danger-Zone-Images: true to use them.\"}}") == Ok((400, "Images are experimental. Send the header TypeSafe-Danger-Zone-Images: true to use them."))
 
 expect api_error(401, "{\"error\":{\"message\":\"bad key\"}}") == Ok((401, "bad key"))
 expect api_error(429, "{\"error\":\"slow down\"}") == Ok((429, "slow down"))
