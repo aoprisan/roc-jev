@@ -1,0 +1,84 @@
+name: release
+
+# Run by hand from the Actions tab. Builds the bundle from the chosen ref,
+# creates the tag and publishes a GitHub release with the bundle attached.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, semver without a v (e.g. 0.1.0)"
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate version
+        run: |
+          set -euo pipefail
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "Version must be semver without a v, got: $VERSION" >&2
+            exit 1
+          fi
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            echo "Release $VERSION already exists" >&2
+            exit 1
+          fi
+      - uses: extractions/setup-just@v2
+      - name: Read pinned nightly
+        id: pin
+        run: echo "tag=$(tr -d '[:space:]' < .roc-version)" >> "$GITHUB_OUTPUT"
+      - uses: roc-lang/setup-roc@v0.4.0
+        with:
+          version: nightly
+          nightly-tag: ${{ steps.pin.outputs.tag }}
+      - name: Use the action's roc
+        run: mkdir -p .roc && ln -sf "$(command -v roc)" .roc/roc
+      - run: just ci
+      - run: just bundle
+      - name: Check the README names this bundle
+        run: |
+          set -euo pipefail
+          bundle="$(basename dist/*.tar.zst)"
+          url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${VERSION}/${bundle}"
+          if ! grep -qF "$url" README.md; then
+            echo "README.md does not contain the URL of this bundle:" >&2
+            echo "  $url" >&2
+            echo "Update the README (the bundle name is a hash of src/) and run again." >&2
+            exit 1
+          fi
+          echo "BUNDLE_URL=$url" >> "$GITHUB_ENV"
+      - name: Publish release
+        env:
+          ROC_NIGHTLY: ${{ steps.pin.outputs.tag }}
+        run: |
+          set -euo pipefail
+          {
+            echo '```roc'
+            echo "jev: \"${BUNDLE_URL}\","
+            echo '```'
+            echo
+            echo "Built with Roc \`${ROC_NIGHTLY}\`."
+            echo
+            sed -n "/^## ${VERSION//./\\.} /,/^## /{/^## /d;p}" CHANGELOG.md
+          } > notes.md
+          prerelease=()
+          if [[ "$VERSION" == *-* ]]; then prerelease=(--prerelease); fi
+          gh release create "$VERSION" dist/*.tar.zst \
+            --target "$GITHUB_SHA" \
+            --title "roc-jev $VERSION" \
+            --notes-file notes.md \
+            "${prerelease[@]}"
