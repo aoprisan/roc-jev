@@ -1,11 +1,16 @@
 name: docs
 
 # Publishes the API docs (`roc docs`) to GitHub Pages.
-# Needs Settings → Pages → Source: "GitHub Actions". Runs when a release is
-# published, or by hand from the Actions tab.
+# Needs Settings → Pages → Source: "GitHub Actions". Runs when the package
+# source changes on main, or by hand from the Actions tab. It does not run on
+# release tags: the github-pages environment only accepts deployments from main.
 on:
-  release:
-    types: [published]
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - ".roc-version"
+      - ".github/workflows/docs.yml"
   workflow_dispatch:
 
 permissions: {}
