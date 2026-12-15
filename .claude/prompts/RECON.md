@@ -75,13 +75,10 @@ The `http` package (types `Request`, `Response`) is only needed by apps that sen
   TLS is `hyper-rustls` + `rustls` (ring) with bundled `webpki-roots` (basic-cli `Cargo.toml`).
   A live HTTPS round trip was **not** verified: this container has no direct network, so the run ended in
   `HttpErr(Other("client error (Connect)"))`.
-- **TCP client with timed reads: yes.** `scratch/tcp.roc` type-checks and **ran** against a local fake
-  Modbus responder. `Tcp.connect!(host, port, { connect_timeout : Duration, io_timeout : Duration })`;
-  `Tcp.Connection` has `write_bytes!`, `read_exactly!(n)`, `read_up_to!(n)`, `with_timeout`. Errors are `TcpErr(IOErr)` (incl. `TimedOut`).
 - **Env vars: yes.** `Env.var_str!("TYPESAFE_API_KEY") : Try(Str, [VarNotFound(OsStr), EnvErr(IOErr), InvalidStr(U64)])`.
 - **Monotonic clock / sleep: yes.** `Monotonic.now!()`, `later.since(earlier) : Duration`, `Sleep.millis!(U64)`.
 
-**GO** — every capability the three repos need exists in basic-cli 0.28.1.
+**GO** — every capability roc-jev's examples need exists in basic-cli 0.28.1.
 
 ## 3. Typed decoding
 
@@ -141,17 +138,13 @@ Searched `imclerran/roc-start-registry` (`packages.csv`, `platforms.csv`), roc-a
 from this session, so "none found" is not exhaustive.
 
 - **Jev / TypeSafe for Roc: none found.** Nearest is `imclerran/roc-ai` (LLM client, old compiler, unmigrated).
-- **Modbus, MQTT, IEC 104 for Roc: none found.**
-- **CRC:** only `niclas-ahden/roc-crc32` (CRC-32). No CRC-16/MODBUS — roc-modbus implements its own.
-- **Bytes-adjacent:** `lukewilliamboswell/roc-parser`, `Karakatiza666/roc-cbor`, `roc-websocket`,
-  `niclas-ahden/roc-base64` / `roc-deflate` / `roc-hmac` / `roc-md5`. No generic binary-parsing package.
 - **roc-redis shape to copy** (`jaredramirez/roc-redis` @ cdaa573): the package has no platform; the app
   builds a `ByteIo.new({ read!: |max_bytes| …, write_all!: |bytes| … })` from `Tcp.Connection` and hands
   it in; typed command constructors, explicit transport/server/decoder error tags, examples for basic-cli
   and basic-webserver outside the package. For roc-jev (one request, one response) the simpler split is
   enough: package returns a body `Str`/`List(U8)` + headers and parses the response body.
 
-**GO** — nothing to duplicate; both packages are new ground.
+**GO** — nothing to duplicate.
 
 ## 5. Jev API facts
 
