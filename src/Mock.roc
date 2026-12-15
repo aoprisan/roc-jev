@@ -86,8 +86,8 @@ answer_json = |question, override|
 		}
 	}
 
-questions : List((Str, Question))
-questions = [
+sample_questions : List((Str, Question))
+sample_questions = [
 	("spam", Question.noul("Is this spam?")),
 	("kind", Question.choice("What is this ticket about?", [Billing, Bug, Feature])),
 	("urgency", Question.score("How urgent?", ["Can wait", "This week", "Today"])),
@@ -101,13 +101,13 @@ kind_in = |parsed| {
 }
 
 expect Mock.body([("spam", Question.noul("Is this spam?"))]) == "{\"model\":\"jev-mock\",\"answers\":{\"spam\":{\"type\":\"noul\",\"noul\":1}},\"usage\":{\"input_tokens\":0,\"output_tokens\":0}}"
-expect Mock.answer(questions).map_ok(|r| r.model()) == Ok("jev-mock")
-expect Mock.answer(questions).map_ok(|r| r.noul("spam")) == Ok(Ok({ value: True, probability: 1.0 }))
-expect kind_in(Mock.answer(questions)) == Ok(Billing)
-expect Mock.answer(questions).map_ok(|r| r.score("urgency")) == Ok(Ok({ value: 2.0, confidence: 1.0, probabilities: [0.0, 0.0, 1.0] }))
+expect Mock.answer(sample_questions).map_ok(|r| r.model()) == Ok("jev-mock")
+expect Mock.answer(sample_questions).map_ok(|r| r.noul("spam")) == Ok(Ok({ value: True, probability: 1.0 }))
+expect kind_in(Mock.answer(sample_questions)) == Ok(Billing)
+expect Mock.answer(sample_questions).map_ok(|r| r.score("urgency")) == Ok(Ok({ value: 2.0, confidence: 1.0, probabilities: [0.0, 0.0, 1.0] }))
 
 overridden : Try(Response, [MalformedJson(Str)])
-overridden = Mock.answer_with(questions, [("kind", Choice("Bug")), ("spam", Noul(0.1)), ("urgency", Score(0.5))])
+overridden = Mock.answer_with(sample_questions, [("kind", Choice("Bug")), ("spam", Noul(0.1)), ("urgency", Score(0.5))])
 
 expect kind_in(overridden) == Ok(Bug)
 expect overridden.map_ok(|r| r.noul("spam")) == Ok(Ok({ value: False, probability: 0.1 }))
@@ -115,5 +115,5 @@ expect overridden.map_ok(|r| r.score("urgency").map_ok(|a| a.value)) == Ok(Ok(0.
 expect overridden.map_ok(|r| r.choice_label("kind").map_ok(|a| a.probabilities.get("Bug"))) == Ok(Ok(Ok(1.0)))
 
 # A mismatched override is ignored, and a label outside the union is an error.
-expect kind_in(Mock.answer_with(questions, [("kind", Noul(0.3))])) == Ok(Billing)
-expect kind_in(Mock.answer_with(questions, [("kind", Choice("Spam"))])) == Err(UnknownLabel("Spam"))
+expect kind_in(Mock.answer_with(sample_questions, [("kind", Noul(0.3))])) == Ok(Billing)
+expect kind_in(Mock.answer_with(sample_questions, [("kind", Choice("Spam"))])) == Err(UnknownLabel("Spam"))

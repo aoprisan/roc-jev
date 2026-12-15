@@ -2,14 +2,14 @@
 
 Nothing here has been posted. The tag is `0.1.0` (no `v`: the version is a URL segment
 that Roc resolves). The bundle built from the current source is
-`EKdHefhpVEkZt9NZRJtqGPNpiCcQzVALTfS1NGE87s9R.tar.zst`; rebuild with `just bundle` if `src/` changes, because the name is a content hash.
+`AUpgujUCqbjgEG5fYSqwD2E2K4nGyoMXz11Ri1x1FUmg.tar.zst`; rebuild with `just bundle` if `src/` changes, because the name is a content hash.
 
 ## GitHub release notes
 
 **roc-jev 0.1.0** — typed decisions from TypeSafe's Jev (System One API) for Roc.
 
 ```roc
-jev: "https://github.com/aoprisan/roc-jev/releases/download/0.1.0/EKdHefhpVEkZt9NZRJtqGPNpiCcQzVALTfS1NGE87s9R.tar.zst",
+jev: "https://github.com/aoprisan/roc-jev/releases/download/0.1.0/AUpgujUCqbjgEG5fYSqwD2E2K4nGyoMXz11Ri1x1FUmg.tar.zst",
 ```
 
 - A choice question takes your tag union; the answer comes back as one of its tags, so the
