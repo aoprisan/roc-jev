@@ -141,3 +141,7 @@ just ci
 `just setup` installs the Roc nightly pinned in `.roc-version` into `./.roc`. `just ci` runs the
 format check, `roc check`, the `expect` tests and compiles every example. `just bundle` writes
 `dist/<hash>.tar.zst`.
+
+## License
+
+[MIT](LICENSE)
