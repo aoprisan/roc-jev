@@ -5,3 +5,5 @@
 *.tar.br
 /target/
 /bench/out/
+/dist/
+/generated-docs/

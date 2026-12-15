@@ -1,10 +1,12 @@
 # Roc project recipes. Pinned compiler lives in .roc-version.
-# Phase 00 (recon) verifies the exact CLI subcommands and asset names and fixes this file if needed.
+# Subcommands and asset names verified in phase 00 against the pinned nightly (see .claude/prompts/RECON.md).
 
 set dotenv-load := false
 
 roc_dir := justfile_directory() / ".roc"
 roc := roc_dir / "roc"
+# Packages keep their root module in src/ (community layout); apps may use ./main.roc.
+main := if path_exists(justfile_directory() / "src/main.roc") == "true" { "src/main.roc" } else { "main.roc" }
 
 default:
     @just --list
@@ -24,9 +26,14 @@ setup:
     mkdir -p "{{roc_dir}}"
     tmp="$(mktemp -d)"
     if ! gh release download "$tag" -R roc-lang/nightlies -p "$pat" -D "$tmp"; then
-      echo "Asset pattern '$pat' did not match. Assets for $tag:" >&2
-      gh release view "$tag" -R roc-lang/nightlies --json assets -q '.assets[].name' >&2
-      exit 1
+      # Fallback for environments without the gh release commands (asset name verified for Linux x86_64 only).
+      asset="roc_nightly-linux_x86_64-${tag#nightly-}.tar.gz"
+      if [ "$(uname -s)-$(uname -m)" != "Linux-x86_64" ] || \
+         ! curl -fsSL -o "$tmp/$asset" "https://github.com/roc-lang/nightlies/releases/download/$tag/$asset"; then
+        echo "Could not download a '$pat' asset for $tag. Assets:" >&2
+        gh release view "$tag" -R roc-lang/nightlies --json assets -q '.assets[].name' >&2 || true
+        exit 1
+      fi
     fi
     tar -xf "$tmp"/* -C "{{roc_dir}}" --strip-components=1
     "{{roc}}" version
@@ -36,14 +43,27 @@ setup:
 bump tag:
     echo "{{tag}}" > .roc-version && just setup && just ci
 
+# Check the root module (and what it imports); before one exists, check every .roc file outside scratch/
 check:
-    "{{roc}}" check main.roc 2>/dev/null || find . -name '*.roc' -not -path './.roc/*' -print0 | xargs -0 -n1 "{{roc}}" check
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -f "{{main}}" ]; then
+      "{{roc}}" check "{{main}}"
+    else
+      find . -type f -name '*.roc' -not -path './.roc/*' -not -path './scratch/*' -print0 | xargs -0 -r -n1 "{{roc}}" check
+    fi
 
 test:
-    "{{roc}}" test main.roc
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -f "{{main}}" ]; then "{{roc}}" test "{{main}}"; else echo "no {{main}} yet: nothing to test"; fi
 
 fmt:
-    "{{roc}}" format .
+    #!/usr/bin/env bash
+    set -euo pipefail
+    shopt -s nullglob
+    dirs=(); for d in src examples; do [ -d "$d" ] && dirs+=("$d"); done
+    "{{roc}}" fmt "${dirs[@]}" *.roc
 
 # Compile every example so README snippets can't rot
 examples:
@@ -54,6 +74,7 @@ examples:
 
 ci: check test examples
 
-# Build a release bundle (package repos). Recon confirms the exact command.
+# Build a release bundle (package repos) into dist/<content-hash>.tar.zst
 bundle:
-    "{{roc}}" build --bundle .tar.zst main.roc
+    mkdir -p dist
+    "{{roc}}" bundle "{{main}}" --output-dir dist
