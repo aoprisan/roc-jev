@@ -186,8 +186,9 @@ find = |response, name, expected|
 			}
 	}
 
-# Best-effort human-readable message from an error body. Only the 422 shape is
-# documented; the rest are the shapes the official SDK probes for
+# Best-effort human-readable message from an error body. The 422 shape is
+# documented and `detail.message` is what the live API sent for a 400 on
+# 2026-12-15; the rest are the shapes the official SDK probes for
 # (`extract_message` in typesafe-sdk-python @ 023fdc9). Falls back to the body.
 error_message : Str -> Str
 error_message = |body| {
@@ -201,6 +202,8 @@ error_message = |body| {
 	message = Json.parse(body)
 	detail : Try({ detail : Str }, [InvalidJson(Str)])
 	detail = Json.parse(body)
+	nested_detail : Try({ detail : { message : Str } }, [InvalidJson(Str)])
+	nested_detail = Json.parse(body)
 
 	match validation {
 		Ok(found) => Str.join_with(found.detail.map(|item| item.msg), "; ")
@@ -216,7 +219,11 @@ error_message = |body| {
 								Err(_) =>
 									match detail {
 										Ok(found) => found.detail
-										Err(_) => body
+										Err(_) =>
+											match nested_detail {
+												Ok(found) => found.detail.message
+												Err(_) => body
+											}
 									}
 							}
 					}
@@ -269,6 +276,25 @@ expect Response.parse("{\"model\":\"m\",\"answers\":{}}").map_ok(|r| r.usage()) 
 # An answer type this version does not know is kept out of the way, not an error.
 expect Response.parse("{\"model\":\"m\",\"answers\":{\"where\":{\"type\":\"box\",\"box\":{\"top\":0.2,\"bottom\":0.66,\"left\":0.19,\"right\":0.68},\"confidence\":0.9}}}").map_ok(|r| r.names()) == Ok(["where"])
 
+# Fixture: a response from the live API (jev-latest, 2026-12-15) to a request
+# built by this package, with tag labels, a label containing a space, a score
+# and two nouls.
+live : Try(Response, [MalformedJson(Str)])
+live = Response.parse("{\"model\":\"jev-1.14.0\",\"answers\":{\"kind\":{\"type\":\"choice\",\"choice\":\"Billing\",\"confidence\":1.0,\"probabilities\":{\"Billing\":1.0,\"Bug\":0.0,\"Feature\":0.0,\"Other\":0.0}},\"plain\":{\"type\":\"choice\",\"choice\":\"Billing\",\"confidence\":1.0,\"probabilities\":{\"Billing\":1.0,\"Bug\":0.0,\"Feature\":0.0}},\"tone\":{\"type\":\"choice\",\"choice\":\"calm\",\"confidence\":0.46,\"probabilities\":{\"angry\":0.36,\"calm\":0.64,\"very excited\":0.0}},\"urgency\":{\"type\":\"score\",\"score\":1.82,\"confidence\":0.74,\"legend\":{\"0\":\"Can wait\",\"1\":\"This week\",\"2\":\"Today\"},\"probabilities\":{\"0\":0.0,\"1\":0.17,\"2\":0.83}},\"abusive\":{\"type\":\"noul\",\"noul\":0.02},\"spam\":{\"type\":\"noul\",\"noul\":0.11}},\"usage\":{\"input_tokens\":551,\"output_tokens\":167}}")
+
+live_kind : Response -> Try([Billing, Bug, Feature, Other], _)
+live_kind = |response| {
+	answer = response.choice("kind")?
+	Ok(answer.value)
+}
+
+expect live.map_ok(|r| r.model()) == Ok("jev-1.14.0")
+expect live.map_ok(live_kind) == Ok(Ok(Billing))
+expect live.map_ok(|r| r.choice_label("tone").map_ok(|a| (a.value, a.confidence, a.probabilities.get("very excited")))) == Ok(Ok(("calm", 0.46, Ok(0.0))))
+expect live.map_ok(|r| r.score("urgency")) == Ok(Ok({ value: 1.82, confidence: 0.74, probabilities: [0.0, 0.17, 0.83] }))
+expect live.map_ok(|r| r.noul("abusive")) == Ok(Ok({ value: False, probability: 0.02 }))
+expect live.map_ok(|r| r.usage().is_ok()) == Ok(True)
+
 # HTTP-level errors. The 422 body is the schema's `HTTPValidationError` example.
 api_error : U16, Str -> Try((U16, Str), _)
 api_error = |status, body|
@@ -279,6 +305,12 @@ api_error = |status, body|
 	}
 
 expect api_error(422, "{\"detail\":[{\"loc\":[\"body\",\"state\"],\"msg\":\"Field required\",\"type\":\"missing\"}]}") == Ok((422, "Field required"))
+# Fixture: the live API's body for an unknown model, captured 2026-12-15.
+expect api_error(400, "{\"detail\":{\"error_type\":\"api_usage_error\",\"message\":\"Unknown model: jev-nope\"}}") == Ok((400, "Unknown model: jev-nope"))
+
+# Fixture: a live 422 whose `loc` mixes strings and numbers, captured 2026-12-15.
+expect api_error(422, "{\"detail\":[{\"type\":\"json_invalid\",\"loc\":[\"body\",0],\"msg\":\"JSON decode error\",\"input\":\"{}\",\"ctx\":{\"error\":\"Expecting value\"}}]}") == Ok((422, "JSON decode error"))
+
 expect api_error(401, "{\"error\":{\"message\":\"bad key\"}}") == Ok((401, "bad key"))
 expect api_error(429, "{\"error\":\"slow down\"}") == Ok((429, "slow down"))
 expect api_error(500, "{\"message\":\"boom\"}") == Ok((500, "boom"))

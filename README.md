@@ -123,8 +123,10 @@ request problems such as `NoQuestions` or `DuplicateLabel`.
 
 The wire format was taken from TypeSafe's official Python SDK
 ([typesafe-ai/typesafe-sdk-python](https://github.com/typesafe-ai/typesafe-sdk-python) at
-`023fdc9`), whose models are generated from the API's OpenAPI schema. The package has been
-exercised against the mock and a local HTTP stub, not yet against the live API.
+`023fdc9`), whose models are generated from the API's OpenAPI schema, and checked against the
+live API on 2026-12-15 (`jev-latest`, which answered as `jev-1.14.0`): request bodies built by the
+package were accepted for every question type, and the responses and error bodies parse. Those
+responses are now test fixtures.
 
 ## Develop
 
