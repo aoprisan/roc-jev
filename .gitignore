@@ -1,0 +1,9 @@
+.roc/
+.env
+.env.*
+*.tar.zst
+*.tar.br
+/target/
+/bench/out/
+/dist/
+/generated-docs/

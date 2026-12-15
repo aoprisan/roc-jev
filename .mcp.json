@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "roc-syntax": {
+      "command": "roc-syntax-mcp"
+    }
+  }
+}
