@@ -9,10 +9,6 @@ tags you write are the labels sent to the API, and the answer comes back as one 
 The package is pure. It builds the request body and parses the response; your app sends
 the HTTP request. It has no platform dependency and never reads the environment.
 
-> Status: 0.1.0 is not released yet. The URL below is where the bundle built from this
-> source will live once the release is published; until then, depend on a checkout by path
-> (`jev: "../roc-jev/src/main.roc"`).
-
 ## Use
 
 ```roc
