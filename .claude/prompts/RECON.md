@@ -191,6 +191,14 @@ both answered as `jev-1.14.0`. Bodies built by roc-jev were accepted for noul, c
 labels with spaces, null and described criteria) and score, with text and structured state. A 400 body is
 `{"detail":{"error_type":"api_usage_error","message":"…"}}`; 422 `loc` entries mix strings and numbers.
 
+**Images (added in 0.2.0, verified live 2026-12-15).** Source: https://docs.typesafe.ai/images.md and
+`/primitives/box.md` (the docs host is now reachable). Images go in a top-level `assets` map,
+`reference → {"type":"image","format":"png|jpg","data_base64":…}`; the reference string is written in the
+state, instructions or criteria. Requests with an image or a `box` question need the header
+`TypeSafe-Danger-Zone-Images: true`, otherwise 400. Every asset must be referenced. Limits: 280–1568 px
+per side, 16 MiB per file, 32 MiB body. Multipart upload exists (`part` instead of `data_base64`) and is
+not implemented. A box answer is `{"type":"box","box":{top,bottom,left,right},"confidence":…}`.
+
 **Models.** `jev-latest` (default) and `jev-preview` are confirmed aliases. **UNVERIFIED:** the concrete
 IDs `jev-1.13` / `jev-1.14` and what the aliases currently resolve to — they appear in neither SDK.
 Do not hard-code them as known-good; read `GET /v1/models` or the response's `model` field.

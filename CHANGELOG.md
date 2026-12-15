@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.2.0 — 2026-12-15
+
+Image support. The API calls images and box questions experimental.
+
+- `Image`: `png`, `jpg` (from file bytes), `png_base64`, `jpg_base64`.
+- `Request.with_image(reference, image)` and `Request.uses_images`. `to_json` writes the
+  `assets` map and gains the errors `BlankImageReference`, `DuplicateImage`, `UnusedImage`
+  and `BoxWithoutImage`.
+- `Question.box`, and `Response.box` returning the four edges and an optional confidence.
+- `Api.headers_with_images`: adds the `TypeSafe-Danger-Zone-Images: true` opt-in.
+- `Mock` answers box questions and accepts a `Box(edges)` override.
+- A `null` confidence in a response no longer fails the whole parse.
+- Example: `examples/locate.roc`.
+
+Breaking, for code that matches exhaustively: `Question.shape` can now return `Box`, and
+`Request.to_json` has four more error tags.
+
 ## 0.1.1 — 2026-12-15
 
 - `Response.from_http`: read the message from the `{"detail":{"message":…}}` error body the

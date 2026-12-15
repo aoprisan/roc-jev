@@ -2,6 +2,7 @@ package
 	[
 		Api,
 		Decision,
+		Image,
 		Mock,
 		Model,
 		Question,
