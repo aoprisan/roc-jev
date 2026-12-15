@@ -1,0 +1,52 @@
+name: docs
+
+# Publishes the API docs (`roc docs`) to GitHub Pages.
+# Needs Settings → Pages → Source: "GitHub Actions". Runs when a release is
+# published, or by hand from the Actions tab.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read pinned nightly
+        id: pin
+        run: echo "tag=$(tr -d '[:space:]' < .roc-version)" >> "$GITHUB_OUTPUT"
+      - uses: roc-lang/setup-roc@v0.4.0
+        with:
+          version: nightly
+          nightly-tag: ${{ steps.pin.outputs.tag }}
+      - name: Generate docs
+        run: |
+          set -euo pipefail
+          roc docs src/main.roc
+          # roc names the site after the directory of main.roc ("src").
+          find generated-docs -name '*.html' -exec sed -i 's|<title>src Docs</title>|<title>roc-jev Docs</title>|' {} +
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: generated-docs
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

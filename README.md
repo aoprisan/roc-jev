@@ -9,6 +9,8 @@ tags you write are the labels sent to the API, and the answer comes back as one 
 The package is pure. It builds the request body and parses the response; your app sends
 the HTTP request. It has no platform dependency and never reads the environment.
 
+[API documentation](https://aoprisan.github.io/roc-jev/) · [Changelog](CHANGELOG.md) · [Releases](https://github.com/aoprisan/roc-jev/releases)
+
 ## Use
 
 ```roc
