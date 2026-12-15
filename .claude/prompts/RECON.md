@@ -186,6 +186,11 @@ inside `Dict(Str, _)` decodes every answer type, ignores `type` and unknown fiel
 as the caller's union. `Json.to_str` of a record holding `Dict`s produces a valid request body; `type`
 is usable as a record field name.
 
+**Live check (2026-12-15, after 0.1.0).** `GET /v1/models` lists only `jev-latest` and `jev-preview`;
+both answered as `jev-1.14.0`. Bodies built by roc-jev were accepted for noul, choice (tag labels, raw
+labels with spaces, null and described criteria) and score, with text and structured state. A 400 body is
+`{"detail":{"error_type":"api_usage_error","message":"…"}}`; 422 `loc` entries mix strings and numbers.
+
 **Models.** `jev-latest` (default) and `jev-preview` are confirmed aliases. **UNVERIFIED:** the concrete
 IDs `jev-1.13` / `jev-1.14` and what the aliases currently resolve to — they appear in neither SDK.
 Do not hard-code them as known-good; read `GET /v1/models` or the response's `model` field.

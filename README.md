@@ -16,7 +16,7 @@ the HTTP request. It has no platform dependency and never reads the environment.
 ```roc
 app [main!] {
 	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst",
-	jev: "https://github.com/aoprisan/roc-jev/releases/download/0.1.0/AUpgujUCqbjgEG5fYSqwD2E2K4nGyoMXz11Ri1x1FUmg.tar.zst",
+	jev: "https://github.com/aoprisan/roc-jev/releases/download/0.1.1/GdwxRGEdJAayLCAK2Y34mSrqqpjgAZVVz3p9r691RSf.tar.zst",
 }
 ```
 
@@ -123,8 +123,10 @@ request problems such as `NoQuestions` or `DuplicateLabel`.
 
 The wire format was taken from TypeSafe's official Python SDK
 ([typesafe-ai/typesafe-sdk-python](https://github.com/typesafe-ai/typesafe-sdk-python) at
-`023fdc9`), whose models are generated from the API's OpenAPI schema. The package has been
-exercised against the mock and a local HTTP stub, not yet against the live API.
+`023fdc9`), whose models are generated from the API's OpenAPI schema, and checked against the
+live API on 2026-12-15 (`jev-latest`, which answered as `jev-1.14.0`): request bodies built by the
+package were accepted for every question type, and the responses and error bodies parse. Those
+responses are now test fixtures.
 
 ## Develop
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1 — 2026-12-15
+
+- `Response.from_http`: read the message from the `{"detail":{"message":…}}` error body the
+  live API sends for a 400 (it previously fell back to the raw body).
+- Tests: fixtures captured from the live API (a full response and two error bodies).
+
 ## 0.1.0 — 2026-12-15
 
 First version. A pure package for TypeSafe's System One API (Jev): it builds request
